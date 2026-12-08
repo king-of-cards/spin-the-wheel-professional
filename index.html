@@ -11,21 +11,32 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,500;0,600;1,500;1,600&family=Jost:wght@300;400;500&display=swap" rel="stylesheet">
-.duplicate-msg {
-  display: none;
-  color: #9B1C2E;
-  font-size: 12px;
-  margin-top: 6px;
-}
-
-.duplicate-msg.show {
-  display: block;
-}
-
-.duplicate-msg.checking {
-  color: #8C7F73;
-}
 <style>
+.duplicate-msg{display:none;color:#9B1C2E;font-size:12px;margin-top:6px}
+.duplicate-msg.show{display:block}
+.duplicate-msg.checking{color:#8C7F73}
+.pin-block{border:1px solid var(--line);border-radius:14px;padding:16px;background:var(--field)}
+.pin-block+.pin-block{margin-top:14px}
+.pin-head{display:flex;justify-content:space-between;align-items:baseline;gap:6px 12px;flex-wrap:wrap;margin-bottom:10px}
+.pin-name{font-family:'Playfair Display',Georgia,serif;font-style:italic;font-size:19px;color:var(--wine)}
+.pin-count{font-size:12px;color:var(--muted);letter-spacing:.06em}
+.pin-block textarea{min-height:84px;background:#fff}
+.pin-actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:10px}
+.pin-actions .btn-ghost,.pin-add .btn-ghost{padding:10px 18px;font-size:13.5px}
+.pin-add{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px;align-items:center}
+.pin-add select{flex:1;min-width:180px;width:auto}
+.pin-empty{font-size:13.5px;color:var(--muted);font-weight:300;margin:0}
+.cp-row{display:grid;grid-template-columns:1fr minmax(0,240px) auto;gap:10px 14px;align-items:center;padding:12px 0;border-bottom:1px solid #EFE2C8}
+.cp-row:last-child{border-bottom:none}
+.cp-name{font-size:15px;color:var(--ink)}
+.cp-row input{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:.12em;text-transform:uppercase}
+.cp-none{font-size:13px;color:var(--muted);font-weight:300}
+.cp-row .btn-ghost{padding:10px 18px;font-size:13.5px}
+@media (max-width:600px){
+  .cp-row{grid-template-columns:1fr auto}
+  .cp-row .btn-ghost{grid-column:2;grid-row:1}
+  .cp-row input,.cp-row .cp-none{grid-column:1/-1;grid-row:2}
+}
 :root{
   --wine:#4A0E1E; --wine-2:#5E1428; --crimson:#8E1A3D;
   --gold:#C9A227; --gold-lt:#E8CE7A; --gold-dp:#9C7A18;
@@ -273,7 +284,7 @@ tr.off .odds{color:var(--muted)}
   <section class="screen on" id="scr-personal">
     <div class="panel">
       <h2 class="panel-title"><span>Personal Information</span></h2>
-      <p class="hint">Enter your phone first — if we've seen this number before, we'll auto-fill the rest of the form.</p>
+
       <div class="grid">
         <div class="f full" id="f-phone">
           <label for="phone">Phone number <span class="req">*</span></label>
@@ -353,8 +364,7 @@ tr.off .odds{color:var(--muted)}
         <div id="code-block"><div class="code" id="prize-code">—</div><div class="valid" id="prize-valid">—</div></div>
         <p class="miss-copy" id="miss-copy" style="display:none"></p>
       </div>
-      <p class="sent" id="sent-line"></p>
-      <div class="actions"><button class="btn-primary" id="restart">Start a new spin</button></div>
+      
     </div>
   </section>
 
@@ -411,6 +421,24 @@ tr.off .odds{color:var(--muted)}
       </div>
 
       <div class="panel">
+        <h2 class="panel-title"><span>Pincode discounts</span><span class="mini" id="pin-total" style="margin:0"></span></h2>
+        <p class="hint">A customer whose wedding pincode is on an offer's list always lands on that offer. Customers from any other pincode never land on it. Upload an Excel, CSV or text file, or paste pincodes in. If a pincode is on two lists, the offer higher up the table wins.</p>
+        <div id="pin-blocks"></div>
+        <div class="pin-add" id="pin-add-row">
+          <select id="pin-add-sel" aria-label="Offer to limit to pincodes"></select>
+          <button class="btn-ghost" id="pin-add">Limit to pincodes</button>
+        </div>
+        <div class="status" id="pin-status"></div>
+        <input type="file" id="pin-file" accept=".csv,.txt,.xlsx,.xls,text/csv,text/plain" hidden>
+      </div>
+
+      <div class="panel">
+        <h2 class="panel-title"><span>Coupon codes</span></h2>
+        <p class="hint">The code a customer gets when they win that offer. Offers without a code get a random one.</p>
+        <div id="coupon-rows"></div>
+      </div>
+
+      <div class="panel">
         <h2 class="panel-title"><span>How the wheel looks</span></h2>
         <div class="preview"><div class="wheel-stage">
           <svg class="pointer" viewBox="0 0 26 32" aria-hidden="true"><path d="M13 31 1.5 5.5A2 2 0 0 1 3.3 2.6h19.4a2 2 0 0 1 1.8 2.9L13 31z" fill="#E3C25F" stroke="#9C7A18" stroke-width="1.2"/></svg>
@@ -460,16 +488,17 @@ tr.off .odds{color:var(--muted)}
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script id="swin-config" type="application/json">
 {
+  "rev": 21,
   "validDays": 30,
   "oncePerNumber": true,
   "open": true,
   "campaign": "",
   "localPasscode": "4127",
   "offers": [
-  { "name": "5% Discount", "kind": "Discount", "weight": 75, "on": true, "miss": false, "minQty": 1, "dailyCap": 20 },
-  { "name": "10% Discount", "kind": "Discount", "weight": 15, "on": true, "miss": false, "minQty": 999,"guaranteedMinQty": 999, "dailyCap": null },
-  { "name": "3 Jar Gift Box", "kind": "Freebie", "weight": 5, "on": true, "miss": false, "minQty": 1, "dailyCap": null },
-  { "name": "Gift Hamper", "kind": "Gift", "weight": 5, "on": true, "miss": false, "minQty": 1, "dailyCap": 10 }
+  { "name": "Flat 40% Off", "coupon": "KOC7XQ40", "kind": "Discount", "weight": 0, "on": true, "miss": false, "minQty": 1, "dailyCap": null, "pincodes": [] },
+  { "name": "Additional 5% Off", "kind": "Discount", "weight": 0, "on": true, "miss": false, "minQty": 1, "dailyCap": 20 },
+  { "name": "Additional 10% Off", "coupon": "KOC5PZ10", "kind": "Discount", "weight": 0, "on": true, "miss": false, "minQty": 1, "dailyCap": null, "pincodes": [] },
+  { "name": "Gift Hamper", "kind": "Gift", "weight": 0, "on": true, "miss": false, "minQty": 1, "dailyCap": 10 }
 ]
 }
 </script>
@@ -505,7 +534,7 @@ catch(e){ CFG = {validDays:30,oncePerNumber:true,open:true,endpoint:"",localPass
 const OFFLINE = (typeof window.claude === "undefined");
 if(OFFLINE){
   const saved = store.get("swin:local-cfg");
-  if(saved && Array.isArray(saved.offers) && saved.offers.length){
+  if(saved && Array.isArray(saved.offers) && saved.offers.length && (Number(saved.rev)||0) >= (Number(CFG.rev)||0)){
     const fileCfg = CFG;
     CFG = saved;
     if(fileCfg.campaign) CFG.campaign = fileCfg.campaign;
@@ -571,11 +600,13 @@ function drawWheel(svg, offers){
     const a = (i*15-90)*Math.PI/180;
     s += `<circle cx="${(200+183*Math.cos(a)).toFixed(1)}" cy="${(200+183*Math.sin(a)).toFixed(1)}" r="3.4" fill="#FBEFC4" opacity=".92"/>`;
   }
+  const oddLast = i => N > 1 && N % 2 === 1 && i === N-1;
+  const segFill = i => oddLast(i) ? '#F0E2B6' : (i%2===0 ? '#8E1A3D' : '#D8B63F');
   offers.forEach((p,i) => {
-    s += `<path d="${arc(i)}" fill="${i%2===0?'#8E1A3D':'#D8B63F'}" stroke="#A8821E" stroke-width="1"/>`;
+    s += `<path d="${arc(i)}" fill="${segFill(i)}" stroke="#A8821E" stroke-width="1"/>`;
   });
   offers.forEach((p,i) => {
-    const dark = i%2===0, fill = dark ? '#FBF1DC' : '#4A0E1E';
+    const dark = i%2===0 && !oddLast(i), fill = dark ? '#FBF1DC' : '#4A0E1E';
     const lines = splitLabel(p.name), start = -((lines.length-1)*7);
     const size = N > 9 ? (SMALL_SCREEN.matches ? 13 : 12) : (SMALL_SCREEN.matches ? 15 : 14);
     let t = `<g transform="rotate(${i*SEG-90} 200 200)"><text x="352" y="200" text-anchor="end" font-family="Jost, sans-serif" font-size="${size}" font-weight="500" fill="${fill}">`;
@@ -908,8 +939,21 @@ $("#to-spin").onclick = () => {
 /* ---------- spin ---------- */
 let rotation = 0, busy = false;
 
+const hasPins = o => Array.isArray(o.pincodes);
+const parsePins = text => [...new Set(String(text).match(/\b[1-9]\d{5}\b/g) || [])];
+
 function pick(list, exhausted = new Set()) {
   const qty = Number($("#qty").value) || 0;
+  const pin = $("#pincode").value.trim();
+
+  const pinHit = list.findIndex(o =>
+    o.on !== false && hasPins(o) && !exhausted.has(o.name) && o.pincodes.map(String).includes(pin)
+  );
+  if (pinHit !== -1) return pinHit;
+
+  // Customers with no pincode match always get the default offer (never a random one)
+  const def = list.findIndex(o => o.on !== false && o.default === true);
+  if (def !== -1) return def;
 
   const weight = offer =>
     Math.max(0, Number(offer.weight) || 0);
@@ -936,8 +980,13 @@ function pick(list, exhausted = new Set()) {
     return guaranteed;
   }
 
+  const pool = available.filter(index => !hasPins(list[index]));
+  available.length = 0;
+  available.push(...pool);
+
   if (available.length === 0) {
-    return -1;
+    const fallback = list.findIndex(o => o.on !== false && !hasPins(o) && !o.guaranteedMinQty);
+    return fallback !== -1 ? fallback : 0;
   }
 
   const totalWeight = available.reduce(
@@ -979,7 +1028,7 @@ $("#spin-btn").onclick = () => {
     const p = list[idx];
     const result = {
       name:p.name, kind:p.kind, miss:!!p.miss,
-      code: p.miss ? null : makeCode(),
+      code: p.miss ? null : (p.coupon || makeCode()),
       validTill: new Date(Date.now() + (Number(CFG.validDays)||30)*864e5).toISOString(),
       phone: $("#phone").value, at: new Date().toISOString()
     };
@@ -1000,15 +1049,15 @@ function renderPrize(r, returning){
   $("#miss-copy").style.display = r.miss ? "block" : "none";
   if(r.miss){
     $("#miss-copy").textContent = "No prize this time — but your details are with us. Our team will call you with card samples and current offers.";
-    $("#sent-line").textContent = "We'll reach out on "+r.phone+".";
+    
   }else{
     $("#prize-code").textContent = r.code;
     $("#prize-valid").textContent = "Valid till "+fmt(r.validTill);
-    $("#sent-line").textContent = (returning ? "This is the prize already linked to " : "We've also sent these details to ")+r.phone+".";
+    
   }
   $("#title").innerHTML = returning ? "Already spun" : "Congratulations!";
 }
-$("#restart").onclick = () => {
+const restart = () => {
   leadPromise = null; leadPhone = null; existingLeadId = null;
   document.querySelectorAll("#scr-personal input,#scr-wedding input").forEach(i => i.value = "");
   document.querySelectorAll("#scr-personal select,#scr-wedding select").forEach(s => { s.value=""; s.classList.add("empty"); });
@@ -1167,7 +1216,7 @@ function renderOffers(){
         draft.offers[i][k] = k === "weight" ? Math.max(0,Number(el.value)||0) : el.value;
         if(k === "kind") draft.offers[i].miss = el.value === "No win";
         if(k === "weight") refreshOdds();
-        if(k === "name") drawWheel($("#wheel-preview"), draft.offers.filter(x => x.on !== false));
+        if(k === "name"){ drawWheel($("#wheel-preview"), draft.offers.filter(x => x.on !== false)); renderPins(); renderCoupons(); }
       });
       el.addEventListener("change", () => { if(el.dataset.k === "kind") renderOffers(); });
     });
@@ -1179,18 +1228,156 @@ function renderOffers(){
   });
   refreshOdds();
   drawWheel($("#wheel-preview"), draft.offers.filter(o => o.on !== false));
+  renderPins();
+  renderCoupons();
   $("#cfg-json").value = JSON.stringify(draft,null,2);
 }
 function refreshOdds(){
   const on = draft.offers.filter(o => o.on !== false);
-  const total = on.reduce((a,o) => a + Math.max(0,Number(o.weight)||0), 0);
+  const total = on.filter(o => !hasPins(o)).reduce((a,o) => a + Math.max(0,Number(o.weight)||0), 0);
   [...$("#offers").children].forEach((row,i) => {
     const o = draft.offers[i];
     row.querySelector(".odds").textContent =
-      (o.on === false || total <= 0) ? "—" : ((Math.max(0,Number(o.weight)||0)/total*100).toFixed(1)+"%");
+      o.on === false ? "—" :
+      o.default ? "Pincode + rest" :
+      hasPins(o) ? "Pincode" : draft.offers.some(x => x.on !== false && hasPins(x)) ? "Wheel only" :
+      draft.offers.some(x => x.on !== false && x.default) ? "Wheel only" :
+      total <= 0 ? "—" : ((Math.max(0,Number(o.weight)||0)/total*100).toFixed(1)+"%");
   });
-  $("#total-line").textContent = on.length + " live · total weight " + total;
+  $("#total-line").textContent = on.length + " live" + (on.some(hasPins) ? "" : " · total weight " + total);
 }
+/* ---------- admin: coupon codes ---------- */
+function renderCoupons(){
+  const box = $("#coupon-rows");
+  box.replaceChildren();
+  draft.offers.forEach((o,i) => {
+    if(o.miss) return;
+    const row = document.createElement("div");
+    row.className = "cp-row";
+    const name = document.createElement("div");
+    name.className = "cp-name";
+    name.textContent = o.name || "Untitled offer";
+    row.appendChild(name);
+    if(typeof o.coupon === "string"){
+      // Edit: type in the box. Delete: back to a random code.
+      const inp = document.createElement("input");
+      inp.type = "text"; inp.maxLength = 20; inp.spellcheck = false;
+      inp.value = o.coupon; inp.placeholder = "e.g. KOC7XQ40"; inp.dataset.i = i;
+      inp.setAttribute("aria-label", "Coupon code for " + (o.name || "offer"));
+      inp.addEventListener("input", () => { o.coupon = inp.value.toUpperCase().replace(/\s+/g,""); });
+      inp.addEventListener("blur", () => { inp.value = o.coupon; $("#cfg-json").value = JSON.stringify(draft,null,2); });
+      const del = document.createElement("button");
+      del.className = "btn-ghost"; del.textContent = "Delete";
+      del.onclick = () => { delete o.coupon; renderCoupons(); };
+      row.append(inp, del);
+    } else {
+      // Add: give this offer a fixed code
+      const none = document.createElement("div");
+      none.className = "cp-none"; none.textContent = "Random code";
+      const add = document.createElement("button");
+      add.className = "btn-ghost"; add.textContent = "Add coupon";
+      add.onclick = () => { o.coupon = ""; renderCoupons(); box.querySelector('input[data-i="'+i+'"]')?.focus(); };
+      row.append(none, add);
+    }
+    box.appendChild(row);
+  });
+}
+
+let pinTarget = -1;
+function pinStatus(kind,msg){
+  const el = $("#pin-status");
+  el.className = msg ? "status show "+kind : "status";
+  el.textContent = msg || "";
+}
+function pinSummary(){
+  const lists = draft.offers.filter(hasPins);
+  const seen = new Map();
+  lists.forEach(o => o.pincodes.forEach(p => seen.set(p, (seen.get(p)||0)+1)));
+  const overlap = [...seen.values()].filter(n => n > 1).length;
+  $("#pin-total").textContent = lists.length ? seen.size + " pincodes" + (overlap ? " · " + overlap + " on two lists" : "") : "";
+}
+function renderPins(){
+  const box = $("#pin-blocks");
+  box.replaceChildren();
+  const limited = draft.offers.map((o,i) => [o,i]).filter(([o]) => hasPins(o));
+  if(!limited.length){
+    const p = document.createElement("p");
+    p.className = "pin-empty"; p.textContent = "No offers are limited to pincodes yet.";
+    box.appendChild(p);
+  }
+  limited.forEach(([o,i]) => {
+    const div = document.createElement("div");
+    div.className = "pin-block";
+    div.innerHTML =
+      `<div class="pin-head"><span class="pin-name"></span><span class="pin-count"></span></div>
+       <textarea rows="3" spellcheck="false" placeholder="e.g. 400001, 400002, 560001" aria-label="Pincodes"></textarea>
+       <div class="pin-actions">
+         <button class="btn-ghost" data-act="upload">Upload file</button>
+         <button class="btn-ghost" data-act="clear">Clear list</button>
+         <button class="btn-ghost" data-act="unlock">Open to everyone</button>
+       </div>`;
+    div.querySelector(".pin-name").textContent = o.name || "Untitled offer";
+    const count = div.querySelector(".pin-count");
+    const setCount = () => { count.textContent = o.pincodes.length + (o.pincodes.length === 1 ? " pincode" : " pincodes") + (o.on === false ? " · offer is off" : ""); };
+    setCount();
+    const ta = div.querySelector("textarea");
+    ta.value = o.pincodes.join(", ");
+    ta.addEventListener("input", () => { o.pincodes = parsePins(ta.value); setCount(); pinSummary(); });
+    ta.addEventListener("blur", () => { ta.value = o.pincodes.join(", "); $("#cfg-json").value = JSON.stringify(draft,null,2); });
+    div.querySelector('[data-act="upload"]').onclick = () => { pinTarget = i; $("#pin-file").value = ""; $("#pin-file").click(); };
+    div.querySelector('[data-act="clear"]').onclick = () => { o.pincodes = []; renderOffers(); pinStatus("info", "Cleared the list for "+o.name+"."); };
+    div.querySelector('[data-act="unlock"]').onclick = () => { delete o.pincodes; renderOffers(); pinStatus("info", o.name+" is now open to everyone, using its weight."); };
+    box.appendChild(div);
+  });
+  const open = draft.offers.map((o,i) => [o,i]).filter(([o]) => !hasPins(o) && !o.miss);
+  $("#pin-add-sel").innerHTML = open.map(([o,i]) => `<option value="${i}">${esc(o.name || "Untitled offer")}</option>`).join("");
+  $("#pin-add-row").style.display = open.length ? "flex" : "none";
+  pinSummary();
+}
+$("#pin-add").onclick = () => {
+  const i = Number($("#pin-add-sel").value);
+  if(!draft.offers[i]) return;
+  draft.offers[i].pincodes = [];
+  renderOffers();
+  pinStatus("info", draft.offers[i].name + " is now pincode-only. Add its pincodes below.");
+};
+let xlsxLib = null;
+function loadXlsx(){
+  if(window.XLSX) return Promise.resolve(window.XLSX);
+  if(xlsxLib) return xlsxLib;
+  xlsxLib = new Promise((res, rej) => {
+    const s = document.createElement("script");
+    s.src = "https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js";
+    s.onload = () => res(window.XLSX);
+    s.onerror = () => { xlsxLib = null; rej(new Error("Couldn't load the Excel reader")); };
+    document.head.appendChild(s);
+  });
+  return xlsxLib;
+}
+async function fileToText(file){
+  if(/\.xlsx?$/i.test(file.name)){
+    const XLSX = await loadXlsx();
+    const wb = XLSX.read(await file.arrayBuffer(), {type:"array"});
+    return wb.SheetNames.map(n => XLSX.utils.sheet_to_csv(wb.Sheets[n])).join("\n");
+  }
+  return file.text();
+}
+$("#pin-file").addEventListener("change", async e => {
+  const file = e.target.files && e.target.files[0];
+  const o = draft.offers[pinTarget];
+  if(!file || !o) return;
+  pinStatus("info", "Reading " + file.name + "…");
+  try{
+    const found = parsePins(await fileToText(file));
+    if(!found.length){ pinStatus("bad", "No 6-digit pincodes found in " + file.name + "."); return; }
+    const before = o.pincodes.length;
+    o.pincodes = [...new Set([...o.pincodes.map(String), ...found])];
+    renderOffers();
+    pinStatus("ok", "Added " + (o.pincodes.length - before) + " new pincodes to " + o.name + " (" + o.pincodes.length + " in the list now). Save to make it live.");
+  }catch(err){
+    pinStatus("bad", "Couldn't read " + file.name + ". Try saving it as CSV.");
+  }
+});
 $("#add-offer").onclick = () => {
   if(draft.offers.length >= 12){ status("info","Twelve offers is as many as the wheel can show clearly."); return; }
   draft.offers.push({name:"New offer",kind:"Discount",weight:10,on:true,miss:false});
@@ -1229,7 +1416,9 @@ $("#save-cfg").onclick = async () => {
   draft.offers = draft.offers.filter(o => o.name.trim() !== "");
   const on = draft.offers.filter(o => o.on !== false);
   if(on.length < 2){ status("bad","Add at least two live offers before saving."); return; }
-  if(on.reduce((a,o) => a + (Number(o.weight)||0), 0) <= 0){ status("bad","At least one offer needs a weight above zero."); return; }
+  if(!on.some(hasPins) && on.reduce((a,o) => a + (Number(o.weight)||0), 0) <= 0){ status("bad","At least one offer needs a weight above zero."); return; }
+  draft.offers.forEach(o => { if(hasPins(o)) o.pincodes = parsePins(o.pincodes.join(",")); });
+  draft.rev = (Number(draft.rev)||0) + 1;
 
   if(OFFLINE){
     store.set("swin:local-cfg", draft);
