@@ -1183,6 +1183,24 @@
           letter-spacing: 0.12em;
         }
       }
+      /* India / Outside India */
+      #cc-code {
+        display: none;
+        flex: none;
+        width: 96px;
+        text-align: center;
+        padding-left: 12px;
+        padding-right: 12px;
+      }
+      body.abroad .cc {
+        display: none;
+      }
+      body.abroad #cc-code {
+        display: block;
+      }
+      body.abroad #f-pin {
+        display: none;
+      }
     </style>
   </head>
   <body>
@@ -1238,6 +1256,14 @@
               <div class="phone">
                 <div class="cc"><span>IN</span><span>+91</span></div>
                 <input
+                  id="cc-code"
+                  type="tel"
+                  inputmode="tel"
+                  maxlength="5"
+                  placeholder="Code"
+                  aria-label="Country code"
+                />
+                <input
                   id="phone"
                   type="tel"
                   inputmode="numeric"
@@ -1246,7 +1272,7 @@
                   autocomplete="tel-national"
                 />
               </div>
-              <div class="err">Enter a valid 10-digit mobile number.</div>
+              <div class="err">Enter a valid mobile number.</div>
               <div class="duplicate-msg" id="phone-duplicate"></div>
             </div>
             <div class="f" id="f-name">
@@ -1285,6 +1311,15 @@
               <div class="duplicate-msg" id="email-duplicate"></div>
             </div>
             <div class="f full" id="f-source">
+              <label for="source">Location <span class="req">*</span></label>
+              <select id="source" class="empty">
+                <option value="">Select...</option>
+                <option value="India">India</option>
+                <option value="Outside India">Outside India</option>
+              </select>
+              <div class="err">Select an option.</div>
+            </div>
+            <!-- <div class="f full" id="f-source">
               <label for="source"
                 >How did you hear about us? <span class="req">*</span></label
               >
@@ -1301,7 +1336,7 @@
                 <option>Others</option>
               </select>
               <div class="err">Select an option.</div>
-            </div>
+            </div> -->
           </div>
           <div class="actions">
             <button class="btn-primary" id="to-wedding">Next</button>
@@ -21230,9 +21265,41 @@
           )
         )
 
+      /* ---------- India / Outside India ---------- */
+      // Outside India customers always get this offer (must match the offer name exactly)
+      const ABROAD_OFFER = 'Additional 10% Off'
+      const isAbroad = () => $('#source').value === 'Outside India'
+      const ccCode = () => $('#cc-code').value.replace(/\D/g, '')
+      const phoneValid = () =>
+        isAbroad()
+          ? /^\d{1,4}$/.test(ccCode()) && /^\d{6,14}$/.test($('#phone').value)
+          : /^[6-9]\d{9}$/.test($('#phone').value)
+      const fullPhone = () =>
+        isAbroad() ? '+' + ccCode() + $('#phone').value : $('#phone').value
+      function applyLocation() {
+        const abroad = isAbroad()
+        document.body.classList.toggle('abroad', abroad)
+        $('#phone').maxLength = abroad ? 14 : 10
+        $('#phone').placeholder = abroad
+          ? 'Mobile number'
+          : '10-digit mobile number'
+        $('#bgphone').maxLength = abroad ? 15 : 10
+        $('#f-pin').classList.remove('bad')
+      }
+      $('#source').addEventListener('change', applyLocation)
+      $('#cc-code').addEventListener('input', e => {
+        const d = e.target.value.replace(/\D/g, '').slice(0, 4)
+        e.target.value = d ? '+' + d : ''
+        $('#f-phone').classList.remove('bad')
+      })
+
       function validatePersonal() {
         let ok = true
-        ok = mark('f-phone', /^[6-9]\d{9}$/.test($('#phone').value)) && ok
+        $('#f-phone .err').textContent =
+          isAbroad() && !ccCode()
+            ? 'Enter your country code, e.g. +971.'
+            : 'Enter a valid mobile number.'
+        ok = mark('f-phone', phoneValid()) && ok
         ok = mark('f-name', $('#fullname').value.trim().length >= 2) && ok
         ok = mark('f-relation', !!$('#relation').value) && ok
         ok =
@@ -21252,9 +21319,15 @@
         ok = mark('f-date', !!$('#wdate').value) && ok
         ok = mark('f-qty', Number($('#qty').value) > 0) && ok
         ok = mark('f-budget', !!$('#budget').value) && ok
-        ok = mark('f-pin', /^\d{6}$/.test($('#pincode').value)) && ok
+        ok =
+          mark('f-pin', isAbroad() || /^\d{6}$/.test($('#pincode').value)) && ok
         const bg = $('#bgphone').value
-        ok = mark('f-bgphone', bg === '' || /^[6-9]\d{9}$/.test(bg)) && ok
+        ok =
+          mark(
+            'f-bgphone',
+            bg === '' ||
+              (isAbroad() ? /^\d{6,15}$/.test(bg) : /^[6-9]\d{9}$/.test(bg))
+          ) && ok
         if (!ok)
           document
             .querySelector('.f.bad')
@@ -21287,7 +21360,7 @@
       })
 
       const buildEntry = () => ({
-        phone: $('#phone').value,
+        phone: fullPhone(),
         fullname: $('#fullname').value.trim(),
         relation: $('#relation').value,
         email: $('#email').value.trim(),
@@ -21297,7 +21370,7 @@
         bgphone: $('#bgphone').value,
         qty: $('#qty').value,
         budget: $('#budget').value,
-        pincode: $('#pincode').value
+        pincode: isAbroad() ? '' : $('#pincode').value
       })
       /* ---------- backend sync ---------- */
       let leadPromise = null,
@@ -21328,10 +21401,10 @@
       }
 
       async function checkDuplicates() {
-        const phone = $('#phone').value.trim()
+        const phone = fullPhone()
         const email = $('#email').value.trim()
 
-        const validPhone = /^[6-9]\d{9}$/.test(phone)
+        const validPhone = phoneValid()
         const validEmail = /^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i.test(email)
 
         const requestId = ++duplicateRequestId
@@ -21566,9 +21639,19 @@
         }
 
         const btn = $('#spin-btn')
-        if (!CFG.open || live().length < 2) {
+        // India: pincode must be on a list. Outside India: always allowed.
+        const allowed = isAbroad()
+          ? live().some(o => o.name === ABROAD_OFFER)
+          : live().some(
+              o => hasPins(o) && o.pincodes.map(String).includes(e.pincode)
+            )
+        if (!CFG.open || live().length < 2 || !allowed) {
           btn.disabled = true
-          btn.textContent = CFG.open ? 'No offers set' : 'Spins are closed'
+          btn.textContent = !CFG.open
+            ? 'Spins are closed'
+            : !allowed
+            ? 'Not available for this pincode'
+            : 'No offers set'
         } else {
           btn.disabled = false
           btn.textContent = 'Spin now'
@@ -21589,6 +21672,14 @@
         const qty = Number($('#qty').value) || 0
         const pin = $('#pincode').value.trim()
 
+        // Outside India: always the ABROAD_OFFER
+        if (isAbroad()) {
+          const a = list.findIndex(
+            o => o.on !== false && o.name === ABROAD_OFFER
+          )
+          if (a !== -1) return a
+        }
+
         const pinHit = list.findIndex(
           o =>
             o.on !== false &&
@@ -21598,9 +21689,9 @@
         )
         if (pinHit !== -1) return pinHit
 
-        // Customers with no pincode match always get the default offer (never a random one)
-        const def = list.findIndex(o => o.on !== false && o.default === true)
-        if (def !== -1) return def
+        // // Customers with no pincode match always get the default offer (never a random one)
+        // const def = list.findIndex(o => o.on !== false && o.default === true)
+        // if (def !== -1) return def
 
         const weight = offer => Math.max(0, Number(offer.weight) || 0)
 
@@ -21690,7 +21781,7 @@
             validTill: new Date(
               Date.now() + (Number(CFG.validDays) || 30) * 864e5
             ).toISOString(),
-            phone: $('#phone').value,
+            phone: fullPhone(),
             at: new Date().toISOString()
           }
           store.set('swin:result:' + result.phone, result)
