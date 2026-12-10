@@ -22339,7 +22339,9 @@
       if (OFFLINE) {
         // No platform to check permissions with, so the admin panel is behind a
         // passcode instead of a real login — see openAdmin() and the Rules panel.
-        $('#admin-chip').style.display = 'block'
+        // The Admin button stays hidden from customers. Open the admin with the
+        // page link + #admin, or by tapping the header logo 5 times quickly.
+        $('#admin-chip').style.display = 'none'
         $('#save-cfg').textContent = 'Save & download updated file'
         $('#save-hint').textContent =
           'This is a standalone file with no server, so there\'s no shared "live" version to publish to. Saving remembers your offers in this browser and downloads a new file with them built in — share that file (replacing the old one) with anyone who needs the update.'
@@ -23482,6 +23484,30 @@
         show('scr-admin')
       }
       $('#admin-chip').onclick = openAdmin
+
+      /* ---------- hidden ways into the admin ---------- */
+      if (OFFLINE) {
+        const viaHash = () => {
+          if (location.hash.toLowerCase() === '#admin') {
+            // tidy the address bar so a shared screenshot doesn't reveal it
+            history.replaceState(null, '', location.pathname + location.search)
+            openAdmin()
+          }
+        }
+        addEventListener('hashchange', viaHash)
+        setTimeout(viaHash, 0)
+        let taps = 0,
+          tapTimer = null
+        $('.brand').addEventListener('click', () => {
+          taps++
+          clearTimeout(tapTimer)
+          tapTimer = setTimeout(() => (taps = 0), 1500)
+          if (taps >= 5) {
+            taps = 0
+            openAdmin()
+          }
+        })
+      }
       $('#leave-admin').onclick = $('#leave-admin-2').onclick = () => {
         try {
           history.replaceState(null, '', location.href.split('#')[0])
@@ -24080,7 +24106,6 @@
       $('#wdate').min = new Date().toISOString().slice(0, 10)
 
       // Deep link (#admin) must run last, after every const/let above has been initialised.
-      if (OFFLINE && location.hash === '#admin') openAdmin()
 
       /* ---------- King of Cards effects ---------- */
       ;(() => {
