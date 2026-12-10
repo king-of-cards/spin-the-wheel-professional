@@ -2948,8 +2948,18 @@
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
     <script id="swin-config" type="application/json">
       {
-        "rev": 23,
+        "rev": 24,
         "validDays": 7,
+        "chatWheel": [
+          { "name": "Gift Hamper", "kind": "Gift", "minQty": 1, "maxQty": 100, "coupon": null },
+          { "name": "5% OFF", "kind": "Discount", "minQty": 101, "maxQty": 300, "coupon": null },
+          { "name": "7% OFF", "kind": "Discount", "minQty": 301, "maxQty": 1000, "coupon": null },
+          { "name": "10% OFF", "kind": "Discount", "minQty": 1001, "maxQty": null, "coupon": null },
+          { "name": "Try Your Luck Again", "kind": "", "miss": true },
+          { "name": "Gift Hamper", "kind": "Gift" },
+          { "name": "Free Shipping", "kind": "Shipping" },
+          { "name": "Premium Gift", "kind": "Gift" }
+        ],
         "oncePerNumber": true,
         "open": true,
         "campaign": "",
@@ -22448,10 +22458,27 @@
         svg.innerHTML = s
         svg._arc = arc
       }
-      drawWheel($('#wheel'), live())
+      // Chat link (?src=chat): its own 8-slot wheel, prize decided by quantity.
+      // Every other link: the normal offers, prize decided by pincode.
+      const IS_CHAT = CAMPAIGN === 'chat'
+      const chatWheel = () =>
+        Array.isArray(CFG.chatWheel) ? CFG.chatWheel.filter(o => o.on !== false) : []
+      const wheelOffers = () => (IS_CHAT && chatWheel().length >= 2 ? chatWheel() : live())
+      // Chat prize = the slot whose quantity slab contains the quantity entered.
+      function chatPick(list) {
+        const qty = Number($('#qty').value) || 0
+        const i = list.findIndex(
+          o =>
+            o.minQty != null &&
+            qty >= o.minQty &&
+            (o.maxQty == null || qty <= o.maxQty)
+        )
+        return i !== -1 ? i : list.findIndex(o => o.minQty != null)
+      }
+      drawWheel($('#wheel'), wheelOffers())
       // Redraw when the phone is rotated / window resized across the small-screen breakpoint.
       SMALL_SCREEN.addEventListener?.('change', () => {
-        drawWheel($('#wheel'), live())
+        drawWheel($('#wheel'), wheelOffers())
         if (draft)
           drawWheel(
             $('#wheel-preview'),
@@ -22963,13 +22990,16 @@
         }
 
         const btn = $('#spin-btn')
+        // Chat link: everyone can spin (prize goes by quantity).
         // India: pincode must be on a list. Outside India: always allowed.
-        const allowed = isAbroad()
+        const allowed = IS_CHAT
+          ? true
+          : isAbroad()
           ? live().some(o => o.name === ABROAD_OFFER)
           : live().some(
               o => hasPins(o) && o.pincodes.map(String).includes(e.pincode)
             )
-        if (!CFG.open || live().length < 2 || !allowed) {
+        if (!CFG.open || wheelOffers().length < 2 || !allowed) {
           btn.disabled = true
           btn.textContent = !CFG.open
             ? 'Spins are closed'
@@ -23090,7 +23120,7 @@
       }
       $('#spin-btn').onclick = () => {
         if (busy) return
-        const list = live()
+        const list = wheelOffers()
         if (!CFG.open || list.length < 2) return
         busy = true
         const btn = $('#spin-btn'),
@@ -23100,7 +23130,7 @@
         $('#hub-spin').disabled = true
         btn.textContent = 'Spinning…'
         const SEG = 360 / list.length,
-          idx = pick(list)
+          idx = IS_CHAT ? chatPick(list) : pick(list)
         const calm = matchMedia('(prefers-reduced-motion: reduce)').matches
         const target =
           rotation + 360 * 6 - idx * SEG + (Math.random() * 0.6 - 0.3) * SEG
@@ -23314,7 +23344,7 @@
         }
         $('#prize-lucky').style.display = r.miss ? 'none' : 'block'
         // "LUCKY x%" depends on the offer won; anything not listed shows 1%.
-        const LUCKY_PCT = { 'Flat 40% Off': 1, 'Additional 10% Off': 5 }
+        const LUCKY_PCT = { 'Flat 40% Off': 1, 'Additional 10% Off': 5, '10% OFF': 5 }
         $('#lucky-pct').textContent = LUCKY_PCT[(r.name || '').trim()] ?? 1
         // replay the entrance animations every time the card is shown
         const card = $('#prize-card')
@@ -23966,7 +23996,7 @@
         if (OFFLINE) {
           store.set('swin:local-cfg', draft)
           CFG = draft
-          drawWheel($('#wheel'), live())
+          drawWheel($('#wheel'), wheelOffers())
           try {
             downloadUpdatedFile(draft)
             status(
