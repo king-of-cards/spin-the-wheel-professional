@@ -2691,7 +2691,7 @@
             <h2 id="prize-name">—</h2>
             <div class="kind" id="prize-kind">—</div>
             <div class="lucky" id="prize-lucky">
-              You're among the <b>LUCKY 1%</b> to unlock this exclusive offer! ✨
+              You're among the <b>LUCKY <span id="lucky-pct">1</span>%</b> to unlock this exclusive offer! ✨
             </div>
             <div id="code-block">
               <div class="code-row">
@@ -22305,6 +22305,21 @@
       }
       const live = () => CFG.offers.filter(o => o.on !== false)
 
+      /* ---------- where did this customer come from? ----------
+         The link decides the "campaign" saved with each lead:
+           .../?src=chat   -> "chat"     (link the sales/chat team sends on WhatsApp)
+           ...  (no src)   -> "website"  (link on the website)
+         Any other short word also works, e.g. ?src=instagram -> "instagram". */
+      const CAMPAIGN = (() => {
+        let src = ''
+        try {
+          const q = new URLSearchParams(location.search)
+          src = (q.get('src') || q.get('utm_source') || '').trim().toLowerCase()
+        } catch (e) {}
+        src = src.replace(/[^a-z0-9_-]/g, '').slice(0, 30)
+        return src || CFG.campaign || 'website'
+      })()
+
       /* ---------- capabilities (claude.ai only) ---------- */
       async function cap(name) {
         for (let i = 0; i < 24; i++) {
@@ -22803,7 +22818,7 @@
         const id = crypto.randomUUID()
         const { error } = await sb.from('leads').insert({
           id,
-          campaign: CFG.campaign || null,
+          campaign: CAMPAIGN,
           phone: entry.phone,
           fullname: entry.fullname,
           relation: entry.relation,
@@ -22840,7 +22855,7 @@
         }
         const { error } = await sb.from('leads').insert({
           id: crypto.randomUUID(),
-          campaign: CFG.campaign || null,
+          campaign: CAMPAIGN,
           phone: entry.phone,
           fullname: entry.fullname,
           relation: entry.relation,
@@ -23296,6 +23311,9 @@
           $('#prize-valid').textContent = `Valid for ${days} day${days === 1 ? '' : 's'}`
         }
         $('#prize-lucky').style.display = r.miss ? 'none' : 'block'
+        // "LUCKY x%" depends on the offer won; anything not listed shows 1%.
+        const LUCKY_PCT = { 'Flat 40% Off': 1, 'Additional 10% Off': 5 }
+        $('#lucky-pct').textContent = LUCKY_PCT[(r.name || '').trim()] ?? 1
         // replay the entrance animations every time the card is shown
         const card = $('#prize-card')
         card.classList.remove('reveal')
