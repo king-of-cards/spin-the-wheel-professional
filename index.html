@@ -2415,6 +2415,87 @@
           gap: 10px;
         }
       }
+      /* ================= tidy coupon box ================= */
+      .code-row {
+        display: flex;
+        align-items: stretch;
+        background: #fff;
+        border: 1.5px dashed #8e6f1a;
+        border-radius: 12px;
+        overflow: hidden;
+        margin: 0 auto 10px;
+        max-width: 420px;
+      }
+      .code-row .code,
+      #code-block .code-row .code {
+        flex: 1;
+        min-width: 0;
+        margin: 0;
+        border: none;
+        border-radius: 0;
+        background: transparent;
+        padding: 12px 14px;
+        text-align: center;
+        font-size: 19px;
+        letter-spacing: 0.2em;
+        word-break: normal;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      }
+      .code-row .copy-btn {
+        position: static;
+        transform: none;
+        margin: 0;
+        flex: none;
+        border-radius: 0;
+        padding: 0 18px;
+        gap: 6px;
+        font-size: 13px;
+        font-weight: 500;
+        letter-spacing: 0.06em;
+        border-left: 1.5px dashed #8e6f1a;
+        transition: background 0.2s;
+      }
+      .code-row .copy-btn:active {
+        transform: none;
+        opacity: 0.85;
+      }
+      .code-row .copy-btn::before {
+        display: none;
+      }
+      .code.settled {
+        animation: none;
+      }
+      .code-row:has(.code.settled) {
+        animation: codeSettle 0.6s ease;
+      }
+      .lucky {
+        border-radius: 14px;
+        text-wrap: balance;
+        max-width: 420px;
+      }
+      @media (max-width: 480px) {
+        .code-row .code,
+        #code-block .code-row .code {
+          font-size: 16px;
+          letter-spacing: 0.14em;
+          padding: 11px 10px;
+          text-align: center;
+        }
+        .code-row .copy-btn {
+          padding: 0 14px;
+        }
+        .lucky {
+          display: block;
+          margin-left: auto;
+          margin-right: auto;
+          line-height: 1.4;
+        }
+      }
     </style>
   </head>
   <body>
@@ -2948,15 +3029,13 @@
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
     <script id="swin-config" type="application/json">
       {
-        "rev": 24,
+        "rev": 25,
         "validDays": 7,
         "chatWheel": [
-          { "name": "Gift Hamper", "kind": "Gift", "minQty": 1, "maxQty": 100, "coupon": null },
-          { "name": "5% OFF", "kind": "Discount", "minQty": 101, "maxQty": 300, "coupon": null },
-          { "name": "7% OFF", "kind": "Discount", "minQty": 301, "maxQty": 1000, "coupon": null },
-          { "name": "10% OFF", "kind": "Discount", "minQty": 1001, "maxQty": null, "coupon": null },
+          { "name": "5% OFF", "kind": "Discount", "minQty": 1, "maxQty": 300, "coupon": null },
+          { "name": "7% OFF", "kind": "Discount", "minQty": 301, "maxQty": 700, "coupon": null },
+          { "name": "10% OFF", "kind": "Discount", "minQty": 701, "maxQty": null, "coupon": null },
           { "name": "Try Your Luck Again", "kind": "", "miss": true },
-          { "name": "Gift Hamper", "kind": "Gift" },
           { "name": "Free Shipping", "kind": "Shipping" },
           { "name": "Premium Gift", "kind": "Gift" }
         ],
@@ -22238,8 +22317,8 @@
             ]
           },
           {
-            "name": "Gift Hamper",
-            "kind": "Gift",
+            "name": "Additional 20% Off",
+            "kind": "Discount",
             "weight": 0,
             "on": true,
             "miss": false,
@@ -22466,6 +22545,11 @@
       const wheelOffers = () => (IS_CHAT && chatWheel().length >= 2 ? chatWheel() : live())
       // Chat prize = the slot whose quantity slab contains the quantity entered.
       function chatPick(list) {
+        // Customers outside India always get 10% OFF, whatever the quantity.
+        if (isAbroad()) {
+          const i = list.findIndex(o => /^10%/.test(String(o.name).trim()))
+          if (i !== -1) return i
+        }
         const qty = Number($('#qty').value) || 0
         const i = list.findIndex(
           o =>
