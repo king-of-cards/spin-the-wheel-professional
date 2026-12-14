@@ -2496,6 +2496,151 @@
           line-height: 1.4;
         }
       }
+      /* ================= continue shopping ================= */
+      .shop-more {
+        text-align: center;
+        margin-top: 18px;
+      }
+      .shop-more p {
+        margin: 0 0 12px;
+        color: var(--wine);
+        font-size: 15px;
+        font-weight: 500;
+      }
+      .shop-btn {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        padding: 12px 30px;
+        border-radius: 999px;
+        background: var(--wine);
+        color: #fff;
+        font-size: 15px;
+        font-weight: 600;
+        text-decoration: none;
+        box-shadow: 0 6px 16px rgba(74, 14, 30, 0.22);
+        transition: transform 0.2s, box-shadow 0.2s, background 0.2s;
+      }
+      .shop-btn span {
+        transition: transform 0.2s;
+      }
+      .shop-btn:hover {
+        background: #6b1530;
+        transform: translateY(-1px);
+        box-shadow: 0 9px 22px rgba(74, 14, 30, 0.28);
+      }
+      .shop-btn:hover span {
+        transform: translateX(4px);
+      }
+      .shop-btn:focus-visible {
+        outline: 3px solid var(--gold-lt);
+        outline-offset: 3px;
+      }
+      #scr-done.on .shop-more {
+        animation: fieldIn 0.55s ease both 2.2s;
+      }
+      @media (max-width: 480px) {
+        .shop-more {
+          margin-top: 12px;
+        }
+        .shop-more p {
+          font-size: 13.5px;
+          margin-bottom: 10px;
+        }
+        .shop-btn {
+          padding: 11px 26px;
+          font-size: 14px;
+        }
+      }
+      @media (max-height: 760px) {
+        .shop-more {
+          margin-top: 10px;
+        }
+        .shop-more p {
+          font-size: 13.5px;
+          margin-bottom: 8px;
+        }
+        .shop-btn {
+          padding: 10px 26px;
+          font-size: 14px;
+        }
+        #scr-done .wa-note {
+          margin-top: 8px;
+        }
+      }
+      /* ========== laptops & desktops: scale up to use the screen height ========== */
+      @media (min-width: 900px) {
+        :root {
+          --z: 1;
+        }
+        main:not(.wide) {
+          zoom: var(--z);
+          box-sizing: border-box;
+          min-height: calc((100vh - 64px) / var(--z));
+          min-height: calc((100dvh - 64px) / var(--z));
+          display: flex;
+          flex-direction: column;
+          justify-content: center;
+          padding-top: 10px;
+          padding-bottom: 14px;
+        }
+        #scr-spin .wheel-stage {
+          width: min(360px, 100%, max(210px, calc((100vh - 64px) / var(--z) - 292px)));
+          width: min(360px, 100%, max(210px, calc((100dvh - 64px) / var(--z) - 292px)));
+        }
+      }
+      @media (min-width: 900px) and (min-height: 690px) {
+        :root {
+          --z: 1.06;
+        }
+      }
+      @media (min-width: 1100px) and (min-height: 770px) {
+        :root {
+          --z: 1.12;
+        }
+      }
+      @media (min-width: 1250px) and (min-height: 850px) {
+        :root {
+          --z: 1.22;
+        }
+      }
+      @media (min-width: 1500px) and (min-height: 960px) {
+        :root {
+          --z: 1.32;
+        }
+      }
+      /* short screens: keep the result page + Continue Shopping on one screen */
+      @media (max-height: 700px) {
+        .prize {
+          padding-top: 14px;
+          padding-bottom: 12px;
+        }
+        .medal {
+          width: 44px;
+          height: 44px;
+          margin-bottom: 6px;
+        }
+        .prize .kind {
+          margin-bottom: 8px;
+        }
+        .lucky {
+          margin-bottom: 9px;
+        }
+        .shop-more {
+          margin-top: 8px;
+        }
+      }
+      @media (max-height: 700px) and (max-width: 600px) {
+        .shop-more p {
+          display: none;
+        }
+        .shop-btn {
+          padding: 10px 24px;
+        }
+        #scr-done .tagline {
+          margin-bottom: 6px;
+        }
+      }
     </style>
   </head>
   <body>
@@ -2791,6 +2936,16 @@
               </div>
             </div>
             <p class="miss-copy" id="miss-copy" style="display: none"></p>
+          </div>
+          <div class="shop-more">
+            <p>Find the perfect invitation to make your special day unforgettable.</p>
+            <a
+              class="shop-btn"
+              href="https://kingofcards.in/"
+              target="_top"
+              rel="noopener"
+              >Continue Shopping <span aria-hidden="true">→</span></a
+            >
           </div>
         </div>
       </section>
