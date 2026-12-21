@@ -2642,6 +2642,39 @@
         }
       }
     </style>
+    <!-- Google Analytics 4 -->
+    <script>
+      // Put your GA4 Measurement ID here (GA4 > Admin > Data streams > your web stream).
+      // While it is still G-XXXXXXXXXX, nothing is sent to Google.
+      window.GA_ID = 'G-WX2RM8ZMEK'
+      window.dataLayer = window.dataLayer || []
+      function gtag() {
+        dataLayer.push(arguments)
+      }
+      ;(function () {
+        var id = window.GA_ID
+        if (!/^G-[A-Z0-9]{4,}$/.test(id) || id === 'G-XXXXXXXXXX') return
+        var s = document.createElement('script')
+        s.async = true
+        s.src = 'https://www.googletagmanager.com/gtag/js?id=' + id
+        document.head.appendChild(s)
+        gtag('js', new Date())
+        var cfg = {}
+        try {
+          // Our links use ?src=chat / ?src=email. Real utm_ tags win if present;
+          // otherwise tell GA4 the source so its Traffic reports show it too.
+          var q = new URLSearchParams(location.search)
+          var src = (q.get('src') || '').toLowerCase().replace(/[^a-z0-9_-]/g, '')
+          if (src && !q.get('utm_source')) {
+            cfg.campaign_source = src
+            cfg.campaign_medium = 'spin_link'
+            cfg.campaign_name = 'spin_the_wheel'
+          }
+          if (q.get('debug_ga') === '1') cfg.debug_mode = true
+        } catch (e) {}
+        gtag('config', id, cfg)
+      })()
+    </script>
   </head>
   <body>
     <header>
@@ -22564,6 +22597,42 @@
         return src || CFG.campaign || 'website'
       })()
 
+      /* ---------- Google Analytics 4 events ---------- */
+      // Every event carries traffic_source (chat / website / email / popup / ...).
+      // No phone numbers, names, emails or coupon codes are sent to Google.
+      function track(name, params) {
+        try {
+          gtag(
+            'event',
+            name,
+            Object.assign(
+              {
+                traffic_source: CAMPAIGN,
+                wheel_type: CAMPAIGN === 'chat' ? 'chat_quantity' : 'pincode'
+              },
+              params || {}
+            )
+          )
+        } catch (e) {}
+      }
+      const tracked = new Set()
+      const trackOnce = (name, params) => {
+        if (tracked.has(name)) return
+        tracked.add(name)
+        track(name, params)
+      }
+      trackOnce('app_open')
+      ;['input', 'change'].forEach(ev =>
+        document
+          .getElementById('scr-personal')
+          ?.addEventListener(ev, () => trackOnce('form_start'), true)
+      )
+      document
+        .querySelector('.shop-btn')
+        ?.addEventListener('click', () =>
+          track('continue_shopping', { transport_type: 'beacon' })
+        )
+
       /* ---------- capabilities (claude.ai only) ---------- */
       async function cap(name) {
         for (let i = 0; i < 24; i++) {
@@ -22772,6 +22841,10 @@
           .forEach((el, i) => el.style.setProperty('--i', i))
       }
       function show(id) {
+        if (id === 'scr-wedding')
+          trackOnce('form_submit_personal', { form_step: 'personal_details' })
+        if (id === 'scr-spin')
+          trackOnce('form_submit', { form_step: 'wedding_details' })
         SCREENS.forEach(s => $('#' + s).classList.toggle('on', s === id))
         staggerFields(id)
         setTitle(HEADINGS[id][0])
@@ -23215,6 +23288,7 @@
           ? store.get('swin:result:' + e.phone)
           : null
         if (prior) {
+          trackOnce('returning_customer')
           show('scr-done')
           renderPrize(prior, true)
           return
@@ -23362,6 +23436,7 @@
         const list = wheelOffers()
         if (!CFG.open || list.length < 2) return
         busy = true
+        trackOnce('wheel_spin')
         const btn = $('#spin-btn'),
           wheel = $('#wheel'),
           stage = wheel.closest('.wheel-stage')
@@ -23427,6 +23502,11 @@
           }
           store.set('swin:result:' + result.phone, result)
           attachPrize(leadPromise, result, buildEntry())
+          trackOnce('wheel_complete', {
+            prize_name: result.name || '',
+            prize_kind: result.kind || '',
+            won: result.miss ? 'no' : 'yes'
+          })
           show('scr-done')
           renderPrize(result, false)
           busy = false
