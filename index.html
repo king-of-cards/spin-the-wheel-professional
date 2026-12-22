@@ -23564,6 +23564,12 @@
         if (!CFG.open || list.length < 2) return
         busy = true
         trackOnce('wheel_spin', { seconds_on_step: secondsOnStep() })
+        // Tell the kingofcards.in page (iframe popup) that SPIN was clicked
+        if (window.parent !== window) {
+          try {
+            window.parent.postMessage({ type: 'spin_wheel_click' }, '*')
+          } catch (e) {}
+        }
         const btn = $('#spin-btn'),
           wheel = $('#wheel'),
           stage = wheel.closest('.wheel-stage')
