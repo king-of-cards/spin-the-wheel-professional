@@ -2669,6 +2669,13 @@
             cfg.campaign_source = src
             cfg.campaign_medium = 'spin_link'
             cfg.campaign_name = 'spin_the_wheel'
+            // GA4 reads the source of a visit from utm_ tags in the page address,
+            // so ?src=popup shows as "popup / spin_link" instead of "kingofcards.in / referral".
+            var u = new URL(location.href)
+            u.searchParams.set('utm_source', src)
+            u.searchParams.set('utm_medium', 'spin_link')
+            u.searchParams.set('utm_campaign', 'spin_the_wheel')
+            cfg.page_location = u.toString()
           }
           if (q.get('debug_ga') === '1') cfg.debug_mode = true
         } catch (e) {}
@@ -22622,6 +22629,111 @@
         track(name, params)
       }
       trackOnce('app_open')
+
+      /* ---------- customer-behaviour tracking (GA4) ---------- */
+      // Only counts and categories go to Google: never names, phones, emails or codes.
+      window.__stepShownAt = Date.now()
+      window.__currentStep = 'scr-personal'
+      const pageOpenedAt = Date.now()
+      function secondsOnStep() {
+        return Math.round((Date.now() - (window.__stepShownAt || pageOpenedAt)) / 1000)
+      }
+      function qtyBand() {
+        const q = Number(document.getElementById('qty')?.value) || 0
+        if (q <= 0) return ''
+        if (q <= 100) return '1-100'
+        if (q <= 300) return '101-300'
+        if (q <= 700) return '301-700'
+        if (q <= 1000) return '701-1000'
+        return '1000+'
+      }
+      function monthsToWedding() {
+        const v = document.getElementById('wdate')?.value
+        if (!v) return ''
+        const m = Math.round((new Date(v) - new Date()) / (30.4 * 864e5))
+        return m < 0 ? 'past' : m <= 1 ? '0-1' : m <= 3 ? '2-3' : m <= 6 ? '4-6' : '6+'
+      }
+      const FIELD_NAMES = {
+        'f-phone': 'phone', 'f-name': 'name', 'f-relation': 'relation',
+        'f-email': 'email', 'f-source': 'location', 'f-date': 'wedding_date',
+        'f-qty': 'quantity', 'f-budget': 'budget', 'f-pin': 'pincode',
+        'f-bgphone': 'bride_groom_phone', 'f-bgname': 'bride_groom_name'
+      }
+      const STEP_NAMES = {
+        'scr-personal': 'personal_details', 'scr-wedding': 'wedding_details',
+        'scr-spin': 'spin', 'scr-done': 'result'
+      }
+      // which fields fail the check when Next / Continue is pressed
+      ;['to-wedding', 'to-spin'].forEach(btnId =>
+        document.getElementById(btnId)?.addEventListener('click', () =>
+          setTimeout(() => {
+            const scr = btnId === 'to-wedding' ? 'scr-personal' : 'scr-wedding'
+            const bad = [...document.querySelectorAll('#' + scr + ' .f.bad')]
+              .map(f => FIELD_NAMES[f.id] || f.id)
+            if (bad.length)
+              track('form_error', {
+                form_step: STEP_NAMES[scr],
+                error_fields: bad.join(','),
+                error_count: bad.length
+              })
+          }, 0)
+        )
+      )
+      // "already registered" phone / email
+      ;[['phone-duplicate', 'phone_already_registered'],
+        ['email-duplicate', 'email_already_registered']].forEach(([id, label]) => {
+        const el = document.getElementById(id)
+        if (!el) return
+        new MutationObserver(() => {
+          if (/already registered/i.test(el.textContent))
+            trackOnce('form_error_' + label, {
+              form_step: 'personal_details',
+              error_fields: label
+            })
+        }).observe(el, { childList: true, characterData: true, subtree: true })
+      })
+      // pincode not on any offer list
+      const spinBtnEl = document.getElementById('spin-btn')
+      if (spinBtnEl)
+        new MutationObserver(() => {
+          if (/not available/i.test(spinBtnEl.textContent))
+            trackOnce('pincode_not_available', {
+              pincode: document.getElementById('pincode')?.value || ''
+            })
+        }).observe(spinBtnEl, { childList: true, characterData: true, subtree: true })
+      // last field touched, for drop-off analysis
+      let lastField = ''
+      document.addEventListener('focusin', e => {
+        const f = e.target.closest?.('.f')
+        if (f && FIELD_NAMES[f.id]) lastField = FIELD_NAMES[f.id]
+      })
+      // Back button
+      document.querySelectorAll('[data-back]').forEach(b =>
+        b.addEventListener('click', () =>
+          track('back_click', { from_step: STEP_NAMES[window.__currentStep] || '' })
+        )
+      )
+      // coupon copied
+      document.getElementById('copy-code')?.addEventListener('click', () =>
+        track('coupon_copy')
+      )
+      // left the page without finishing
+      let leftSent = false
+      function sendAbandon() {
+        if (leftSent || tracked.has('wheel_complete') || tracked.has('returning_customer')) return
+        if (!tracked.has('form_start')) return
+        leftSent = true
+        track('form_abandon', {
+          last_step: STEP_NAMES[window.__currentStep] || '',
+          last_field: lastField,
+          seconds_on_page: Math.round((Date.now() - pageOpenedAt) / 1000),
+          transport_type: 'beacon'
+        })
+      }
+      addEventListener('pagehide', sendAbandon)
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'hidden') sendAbandon()
+      })
       ;['input', 'change'].forEach(ev =>
         document
           .getElementById('scr-personal')
@@ -22842,9 +22954,24 @@
       }
       function show(id) {
         if (id === 'scr-wedding')
-          trackOnce('form_submit_personal', { form_step: 'personal_details' })
+          trackOnce('form_submit_personal', {
+            form_step: 'personal_details',
+            seconds_on_step: secondsOnStep(),
+            relation: $('#relation').value || '',
+            location: isAbroad() ? 'Outside India' : 'India'
+          })
         if (id === 'scr-spin')
-          trackOnce('form_submit', { form_step: 'wedding_details' })
+          trackOnce('form_submit', {
+            form_step: 'wedding_details',
+            seconds_on_step: secondsOnStep(),
+            relation: $('#relation').value || '',
+            location: isAbroad() ? 'Outside India' : 'India',
+            qty_band: qtyBand(),
+            budget: $('#budget').value || '',
+            months_to_wedding: monthsToWedding()
+          })
+        window.__stepShownAt = Date.now()
+        window.__currentStep = id
         SCREENS.forEach(s => $('#' + s).classList.toggle('on', s === id))
         staggerFields(id)
         setTitle(HEADINGS[id][0])
@@ -23436,7 +23563,7 @@
         const list = wheelOffers()
         if (!CFG.open || list.length < 2) return
         busy = true
-        trackOnce('wheel_spin')
+        trackOnce('wheel_spin', { seconds_on_step: secondsOnStep() })
         const btn = $('#spin-btn'),
           wheel = $('#wheel'),
           stage = wheel.closest('.wheel-stage')
