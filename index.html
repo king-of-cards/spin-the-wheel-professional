@@ -23627,9 +23627,7 @@
             kind: p.kind,
             miss: !!p.miss,
             code: p.miss ? null : p.coupon || makeCode(),
-            validTill: new Date(
-              Date.now() + (Number(CFG.validDays) || 30) * 864e5
-            ).toISOString(),
+            validTill: validTillFor(p.miss ? null : p.coupon),
             phone: fullPhone(),
             at: new Date().toISOString()
           }
@@ -23780,6 +23778,15 @@
           hour: 'numeric',
           minute: '2-digit'
         })
+      // Coupons with a fixed last date instead of "valid for N days".
+      const FIXED_EXPIRY = {
+        WSQ40K26: '2026-12-31T23:59:59+05:30',
+        WSQ10K26: '2026-12-31T23:59:59+05:30'
+      }
+      function validTillFor(code) {
+        if (code && FIXED_EXPIRY[code]) return new Date(FIXED_EXPIRY[code]).toISOString()
+        return new Date(Date.now() + (Number(CFG.validDays) || 30) * 864e5).toISOString()
+      }
       function renderPrize(r, returning) {
         $('#prize-name').textContent = r.name
         $('#prize-kind').textContent = r.kind
@@ -23792,7 +23799,9 @@
         } else {
           revealCode(r.code, returning)
           const days = Number(CFG.validDays) || 7
-          $('#prize-valid').textContent = `Valid for ${days} day${days === 1 ? '' : 's'}`
+          $('#prize-valid').textContent = FIXED_EXPIRY[r.code]
+            ? 'Valid till 31 Dec 2026'
+            : `Valid for ${days} day${days === 1 ? '' : 's'}`
         }
         $('#prize-lucky').style.display = r.miss ? 'none' : 'block'
         // "LUCKY x%" depends on the offer won; anything not listed shows 1%.
