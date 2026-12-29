@@ -1624,7 +1624,7 @@
         }
       }
 
-      /* bride / groom phone copied from step 1 */
+      
       .linked-note {
         display: none;
         font-size: 12px;
@@ -2661,16 +2661,14 @@
         gtag('js', new Date())
         var cfg = {}
         try {
-          // Our links use ?src=chat / ?src=email. Real utm_ tags win if present;
-          // otherwise tell GA4 the source so its Traffic reports show it too.
+          
           var q = new URLSearchParams(location.search)
           var src = (q.get('src') || '').toLowerCase().replace(/[^a-z0-9_-]/g, '')
           if (src && !q.get('utm_source')) {
             cfg.campaign_source = src
             cfg.campaign_medium = 'spin_link'
             cfg.campaign_name = 'spin_the_wheel'
-            // GA4 reads the source of a visit from utm_ tags in the page address,
-            // so ?src=popup shows as "popup / spin_link" instead of "kingofcards.in / referral".
+          
             var u = new URL(location.href)
             u.searchParams.set('utm_source', src)
             u.searchParams.set('utm_medium', 'spin_link')
@@ -3224,7 +3222,7 @@
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
     <script id="swin-config" type="application/json">
       {
-        "rev": 27,
+        "rev": 28,
         "validDays": 7,
         "chatWheel": [
           { "name": "5% OFF", "kind": "Discount", "minQty": 1, "maxQty": 300, "coupon": null },
@@ -3241,7 +3239,7 @@
         "offers": [
           {
             "name": "Flat 40% Off",
-            "coupon": "WSQ40K26",
+            "coupon": "SAVE40WSQ26",
             "kind": "Discount",
             "weight": 0,
             "on": true,
@@ -22036,7 +22034,7 @@
           },
           {
             "name": "Additional 10% Off",
-            "coupon": "WSQ10K26",
+            "coupon": "DEAL10WSQ26",
             "kind": "Discount",
             "weight": 0,
             "on": true,
@@ -23780,8 +23778,8 @@
         })
       // Coupons with a fixed last date instead of "valid for N days".
       const FIXED_EXPIRY = {
-        WSQ40K26: '2026-12-31T23:59:59+05:30',
-        WSQ10K26: '2026-12-31T23:59:59+05:30'
+        SAVE40WSQ26: '2027-01-07T23:59:59+05:30',
+        DEAL10WSQ26: '2027-01-07T23:59:59+05:30'
       }
       function validTillFor(code) {
         if (code && FIXED_EXPIRY[code]) return new Date(FIXED_EXPIRY[code]).toISOString()
@@ -23800,7 +23798,7 @@
           revealCode(r.code, returning)
           const days = Number(CFG.validDays) || 7
           $('#prize-valid').textContent = FIXED_EXPIRY[r.code]
-            ? 'Valid till 31 Dec 2026'
+            ? 'Valid till 7 Jan 2027'
             : `Valid for ${days} day${days === 1 ? '' : 's'}`
         }
         $('#prize-lucky').style.display = r.miss ? 'none' : 'block'
@@ -24177,7 +24175,7 @@
             inp.maxLength = 20
             inp.spellcheck = false
             inp.value = o.coupon
-            inp.placeholder = 'e.g. WSQ40K26'
+            inp.placeholder = 'e.g. SAVE40WSQ26'
             inp.dataset.i = i
             inp.setAttribute(
               'aria-label',
